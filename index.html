@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ribeye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
   /* ---------- Tokens ---------- */
   :root {
@@ -47,7 +47,7 @@
     --ray-a: rgba(107, 176, 232, .13);
     --ray-b: rgba(227, 172, 82, .13);
     --glow: rgba(227, 172, 82, .22);
-    --groovy: "Ribeye", "Cooper Black", "Bookman Old Style", Georgia, serif;
+    --groovy: "Bungee Shade", "Cooper Black", "Bookman Old Style", Georgia, serif;
 
     --serif: "Source Sans 3", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     --read: "Source Sans 3", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -2022,11 +2022,11 @@
 
   async function titlePicture(title, maxW, sizePt) {
     try {
-      await document.fonts.load(`40px "Ribeye"`);
-      if (!document.fonts.check(`40px "Ribeye"`)) return null;
+      await document.fonts.load(`40px "Bungee Shade"`);
+      if (!document.fonts.check(`40px "Bungee Shade"`)) return null;
       const S = 5, px = sizePt * S;                       // 5 px per point, about 360 dpi
       const c = document.createElement("canvas"), ctx = c.getContext("2d");
-      const font = `${px}px "Ribeye"`;
+      const font = `${px}px "Bungee Shade"`;
       ctx.font = font;
       const words = title.split(/\s+/), lines = []; let cur = "";
       for (const w of words) { const t = cur ? cur + " " + w : w; if (cur && ctx.measureText(t).width > maxW * S) { lines.push(cur); cur = w; } else cur = t; }
