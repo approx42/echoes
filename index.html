@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gluten:wght@800&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ribeye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
   /* ---------- Tokens ---------- */
   :root {
@@ -47,7 +47,7 @@
     --ray-a: rgba(107, 176, 232, .13);
     --ray-b: rgba(227, 172, 82, .13);
     --glow: rgba(227, 172, 82, .22);
-    --groovy: "Gluten", "Cooper Black", "Bookman Old Style", Georgia, serif;
+    --groovy: "Ribeye", "Cooper Black", "Bookman Old Style", Georgia, serif;
 
     --serif: "Source Sans 3", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     --read: "Source Sans 3", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -210,7 +210,7 @@
   .page-sun .ray-b { fill: var(--ray-b); }
   #app > :not(.page-sun):not(.bar) { position: relative; z-index: 1; }
   .book-name {
-    margin: 0 0 4px; font-family: var(--groovy); font-weight: 800; color: var(--title-fill);
+    margin: 0 0 4px; font-family: var(--groovy); font-weight: 400; color: var(--title-fill);
     font-size: clamp(76px, 15vw, 156px); line-height: 1; white-space: nowrap; letter-spacing: 0.01em;
     text-shadow: 0.04em 0.05em 0 var(--title-echo);
   }
@@ -249,7 +249,7 @@
     margin-bottom: 10px; scroll-margin-top: 16px;
   }
   .letter {
-    grid-row: 1 / span 999; font-family: var(--groovy); font-weight: 800; font-size: 26px; line-height: 1;
+    grid-row: 1 / span 999; font-family: var(--groovy); font-weight: 400; font-size: 26px; line-height: 1;
     color: var(--title); text-shadow: 1.5px 1.5px 0 var(--title-shadow); margin: 0; padding-top: 7px;
   }
   .entry {
@@ -269,7 +269,7 @@
   .back-link { margin-left: -12px; padding-left: 6px; color: var(--muted); font-size: 15px; }
   .back-link svg { width: 18px; height: 18px; }
   .artist-name {
-    margin: 6px 0 0; font-family: var(--groovy); font-weight: 800; line-height: 1.05; overflow-wrap: anywhere;
+    margin: 6px 0 0; font-family: var(--groovy); font-weight: 400; line-height: 1.05; overflow-wrap: anywhere;
     font-size: clamp(44px, 9vw, 96px); color: var(--title-fill); text-shadow: 0.04em 0.05em 0 var(--title-echo);
   }
   .recent-group { margin-bottom: 14px; }
@@ -305,7 +305,7 @@
 
   .sheet-head { padding-top: 18px; padding-bottom: 10px; }
   .sheet-title {
-    font-family: var(--groovy); font-weight: 800; margin: 0; color: var(--title);
+    font-family: var(--groovy); font-weight: 400; margin: 0; color: var(--title);
     font-size: calc(var(--fs) * 1.75); line-height: 1.1; text-shadow: 2px 3px 0 var(--title-shadow);
   }
   .sheet-meta { margin: 6px 0 0; color: var(--muted); font-size: calc(var(--fs) * 0.8); display: flex; flex-wrap: wrap; gap: 6px 22px; }
@@ -2022,11 +2022,11 @@
 
   async function titlePicture(title, maxW, sizePt) {
     try {
-      await document.fonts.load(`800 40px "Gluten"`);
-      if (!document.fonts.check(`800 40px "Gluten"`)) return null;
+      await document.fonts.load(`40px "Ribeye"`);
+      if (!document.fonts.check(`40px "Ribeye"`)) return null;
       const S = 5, px = sizePt * S;                       // 5 px per point, about 360 dpi
       const c = document.createElement("canvas"), ctx = c.getContext("2d");
-      const font = `800 ${px}px "Gluten"`;
+      const font = `${px}px "Ribeye"`;
       ctx.font = font;
       const words = title.split(/\s+/), lines = []; let cur = "";
       for (const w of words) { const t = cur ? cur + " " + w : w; if (cur && ctx.measureText(t).width > maxW * S) { lines.push(cur); cur = w; } else cur = t; }
