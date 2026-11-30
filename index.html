@@ -383,7 +383,9 @@
   .form-msg { color: var(--danger); font-size: 15px; }
 
   /* ---------- Toast & status ---------- */
-  .sets-top { display: flex; justify-content: flex-start; padding-top: 14px; }
+  .sets-top { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-start; padding-top: 14px; }
+  .empty .empty-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .artist-head .controls .btn svg { width: 18px; height: 18px; }
   .sets-top .btn svg, .empty .btn svg { width: 18px; height: 18px; }
   .set-list { max-width: 760px; padding: 10px 0 40px; }
   .set-row {
@@ -480,6 +482,7 @@
 <div id="app"><div class="status">Opening Echoes…</div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<input type="file" id="setlistFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="songFile" accept=".chordpro,.cho,.chopro,.crd,.pro,.txt,text/plain" hidden>
 
 <script>
@@ -1071,9 +1074,9 @@
   function setsIndexHTML(q) {
     const sets = Store.setlists.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
     const shown = q ? sets.filter(set => (set.name + " " + setSongs(set).map(s => s.title + " " + (s.artist || "")).join(" ")).toLowerCase().includes(q)) : sets;
-    const add = Store.readOnly ? "" : `<button class="btn" id="newSetBtn">${ICON.plus}New setlist</button>`;
+    const add = Store.readOnly ? "" : `<button class="btn" id="newSetBtn">${ICON.plus}New setlist</button><button class="btn" id="openSetBtn">${ICON.folder}Open a setlist file</button>`;
     if (!sets.length) return `<div class="empty"><h2>No setlists yet</h2>
-      <p>Make one for a gig or a jam. You can also add a song to a setlist from its page, with the setlist button in the sliders panel.</p>${add}</div>`;
+      <p>Make one for a gig or a jam. You can also add a song to a setlist from its page, with the setlist button in the sliders panel. If someone sent you a setlist file from their Echoes, open it here.</p><div class="empty-actions">${add}</div></div>`;
     return `<div class="sets-top">${add}</div>
       ${shown.length ? `<div class="set-list">${shown.map(set => `
         <button class="set-row" data-set="${esc(set.id)}">
@@ -1085,6 +1088,7 @@
   }
   function bindSetsIndex() {
     document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => go("#set-" + b.dataset.set)));
+    const ob = $("#openSetBtn"); if (ob) ob.addEventListener("click", () => $("#setlistFile").click());
     const nb = $("#newSetBtn"); if (nb) nb.addEventListener("click", () => nameSheet({
       title: "New setlist", button: "Create setlist", value: "",
       onSubmit: async name => { const set = { id: newId(), name, songs: [] }; await Store.saveSetlist(set); go("#set-" + set.id); }
@@ -1108,7 +1112,10 @@
           <h1 class="artist-name">${esc(set.name)}</h1>
           <p class="book-count">${songsWord(songs.length)}</p>
         </div>
-        ${Store.readOnly ? "" : `<div class="controls"><button class="btn${edit ? " primary" : ""}" id="setEditBtn" aria-pressed="${edit}">${edit ? "Done" : "Edit"}</button></div>`}
+        <div class="controls">
+          ${songs.length && !edit ? `<button class="btn" id="shareSetBtn" title="Save this setlist, with its songs, as a file to send">${ICON.share}Share setlist</button>` : ""}
+          ${Store.readOnly ? "" : `<button class="btn${edit ? " primary" : ""}" id="setEditBtn" aria-pressed="${edit}">${edit ? "Done" : "Edit"}</button>`}
+        </div>
       </header>
       ${waveLinesSVG()}
       <main class="wrap" data-set-id="${esc(set.id)}">
@@ -1137,6 +1144,7 @@
     const redraw = () => { const y = window.scrollY; renderSetlist(id); window.scrollTo(0, y); };   // keep your place
     const save = list => { set.songs = list.map(s => s.id); Store.saveSetlist(set).catch(() => toast("The setlist couldn’t be saved. Check your connection.")); redraw(); };
     const eb = $("#setEditBtn"); if (eb) eb.addEventListener("click", () => { ui.setEdit = !ui.setEdit; redraw(); });
+    const sb = $("#shareSetBtn"); if (sb) sb.addEventListener("click", () => shareSetlist(set));
     document.querySelectorAll("[data-move]").forEach(b => b.addEventListener("click", () => {
       const i = +b.dataset.idx, j = i + (+b.dataset.move), list = setSongs(set);
       if (j < 0 || j >= list.length) return;
@@ -2260,6 +2268,53 @@
     s.body = s.body.trim() ? s.body.replace(/\s+$/, "") + "\n\n" + body : body;
     renderEditor();
     toast("Opened the song file. Check it, then save.");
+  });
+
+  /* ---------------- Share a setlist as a file, and open one from someone else ---------------- */
+  function shareSetlist(set) {
+    const songs = setSongs(set).map(s => ({ title: s.title, artist: s.artist || "", key: s.key || "", capo: s.capo || "", harp: s.harp || "", body: s.body || "" }));
+    const data = JSON.stringify({ echoesSetlist: 1, name: set.name, exported: new Date().toISOString(), songs }, null, 1);
+    const safe = String(set.name || "Setlist").replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "Setlist";
+    saveFile(`${safe} - Echoes setlist.json`, new Blob([data], { type: "application/json" }), "Setlist");
+  }
+  const songKey = (title, artist) => (String(title || "") + "|" + String(artist || "")).toLowerCase().replace(/[^a-z0-9|]+/g, "");
+
+  $("#setlistFile").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    if (f.size > 5000000) { toast("That file is too big to be a setlist."); return; }
+    let j;
+    try { j = JSON.parse(await f.text()); } catch (_) { j = null; }
+    if (!j || !j.echoesSetlist || !Array.isArray(j.songs)) {
+      toast(j && Array.isArray(j.songs) && j.songbook ? "That’s a full backup. Use Restore from backup at the bottom of the home page." : "That file isn’t an Echoes setlist.");
+      return;
+    }
+    const now = Date.now(), have = new Map();
+    for (const s of Store.songs) have.set(songKey(s.title, s.artist), s.id);
+    const ids = []; let added = 0, kept = 0;
+    for (const s of j.songs) {
+      if (!s || !String(s.title || "").trim()) continue;
+      const k = songKey(s.title, s.artist);
+      if (have.has(k)) { ids.push(have.get(k)); kept++; continue; }
+      const id = newId();
+      Store.lib.songs[id] = { id, title: String(s.title).trim().slice(0, 200), artist: String(s.artist || "").trim().slice(0, 200), key: String(s.key || "").slice(0, 20), capo: String(s.capo || "").slice(0, 10), harp: String(s.harp || "").slice(0, 20), body: String(s.body || ""), updated: now };
+      delete Store.lib.deleted["s:" + id];
+      have.set(k, id); ids.push(id); added++;
+    }
+    if (!ids.length) { toast("That setlist has no songs in it."); return; }
+    const base = String(j.name || "Setlist").trim().slice(0, 70) || "Setlist";
+    const taken = new Set(Store.setlists.map(x => x.name.toLowerCase()));
+    let name = base, n = 2;
+    while (taken.has(name.toLowerCase())) name = `${base} (${n++})`;
+    const set = { id: newId(), name, songs: ids };
+    Store.refresh();
+    await Store.saveSetlist(set);
+    onData();
+    ui.setEdit = false; go("#set-" + set.id);
+    const parts = [];
+    if (added) parts.push(`${added === 1 ? "1 new song" : added + " new songs"} added to your songbook`);
+    if (kept) parts.push(`${kept === 1 ? "1 song" : kept + " songs"} you already had kept as yours`);
+    toast(`Opened “${name}”. ${parts.join(", ")}.`);
   });
 
   /* ---------------- Backup & restore ---------------- */
