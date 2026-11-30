@@ -1,7 +1,7 @@
 /* Echoes offline worker: the app opens without a connection; Google sign-in and Drive always go to the network. */
-const VERSION = "echoes-v2";
+const VERSION = "echoes-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "privacy.html", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
-const OPTIONAL = ["fonts/title.otf"];   // cached if present
+const OPTIONAL = [];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).then(() => Promise.all(OPTIONAL.map(u => c.add(u).catch(() => {}))))).then(() => self.skipWaiting()));
