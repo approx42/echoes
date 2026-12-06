@@ -1,5 +1,5 @@
 /* Echoes offline worker: the app opens without a connection; Google sign-in and Drive always go to the network. */
-const VERSION = "echoes-v8";
+const VERSION = "echoes-v9";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "privacy.html", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 const OPTIONAL = [];
 
