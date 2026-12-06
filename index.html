@@ -208,7 +208,7 @@
   .page-sun svg { position: absolute; transform: translate(-50%, -50%); }
   .page-sun .ray-a { fill: var(--ray-a); }
   .page-sun .ray-b { fill: var(--ray-b); }
-  #app > :not(.page-sun):not(.bar) { position: relative; z-index: 1; }
+  #app > :not(.page-sun):not(.bar):not(.speed-pill) { position: relative; z-index: 1; }
   .book-name {
     margin: 0 0 4px; font-family: var(--groovy); font-weight: 400; color: var(--title-fill);
     font-size: clamp(52px, 15vw, 140px); line-height: 1; white-space: nowrap; letter-spacing: 0.01em;
@@ -459,6 +459,13 @@
     width: min(440px, 100%); background: var(--bg); color: var(--ink); border: 1px solid var(--rule);
     border-radius: 18px; padding: 14px 14px 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
   }
+  #app > .speed-pill {
+    position: fixed; z-index: 30; display: flex; align-items: center; gap: 2px; padding: 4px;
+    right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+  }
+  .speed-pill .ctl-val { min-width: 2.2em; text-align: center; font-family: var(--cond); font-weight: 600; font-size: 18px; color: var(--chord); font-variant-numeric: tabular-nums; }
+  @media print { .speed-pill { display: none !important; } }
   .shapes-sheet { width: min(780px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
   .shapes-note { margin: 0 4px 10px; color: var(--muted); font-size: 15px; line-height: 1.45; }
   .shapes-grid { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 8px; padding: 8px 2px 12px; }
@@ -1873,15 +1880,9 @@
           <span class="ctl-val" id="trVal" title="Semitones from the original">${tLabel}</span>
           <button class="icon-btn" id="trUp" aria-label="Transpose up a semitone">${ICON.plus}</button>
         </span>
-        <span class="ctl-group" role="group" aria-label="Scroll speed">
-          <button class="icon-btn" id="spDown" aria-label="Scroll slower">${ICON.minus}</button>
-          <span class="ctl-val" id="spVal" title="Scroll speed">${prefs.speed}</span>
-          <button class="icon-btn" id="spUp" aria-label="Scroll faster">${ICON.plus}</button>
-        </span>
         <button class="icon-btn" id="colBtn" aria-pressed="${prefs.cols > 1}" aria-label="Layout: ${COL_NAMES[prefs.cols]}" title="Layout: ${COL_NAMES[prefs.cols]} (tap to change)">${ICON["cols" + prefs.cols]}</button>
         ${Store.readOnly ? "" : `<button class="icon-btn" id="setlistBtn" aria-label="Add to a setlist" title="Add to a setlist">${ICON.listAdd}</button>`}
         <button class="icon-btn" id="shareBtn" aria-label="Share or print" title="Share or print this song">${ICON.share}</button>
-        <button class="icon-btn" id="themeBtn" aria-label="Switch to ${prefs.theme === "dark" ? "light" : "dark"} pages">${prefs.theme === "dark" ? ICON.sun : ICON.moon}</button>
         ${Store.readOnly ? "" : `<button class="icon-btn" id="editBtn" aria-label="Edit song">${ICON.edit}</button>
         <button class="icon-btn del-btn" id="delSongBtn" aria-label="Delete song" title="Delete this song">${ICON.trash}</button>`}
       </div></div>
@@ -1896,7 +1897,12 @@
           ${sc.next ? `<button class="btn primary" id="setNext"><span>Next: ${esc(sc.next.title)}</span>${ICON.fwd}</button>`
                     : `<button class="btn" id="setEnd">End of ${esc(sc.set.name)}</button>`}
         </nav>` : ""}
-      </main>`;
+      </main>
+      <div class="speed-pill" id="speedPill" role="group" aria-label="Scroll speed"${ui.scrolling ? "" : " hidden"}>
+        <button class="icon-btn" id="spDown" aria-label="Scroll slower">${ICON.minus}</button>
+        <span class="ctl-val" id="spVal" title="Scroll speed">${prefs.speed}</span>
+        <button class="icon-btn" id="spUp" aria-label="Scroll faster">${ICON.plus}</button>
+      </div>`;
     window.scrollTo(0, 0);
 
     $("#backBtn").addEventListener("click", () => { const r = ui.returnTo; ui.returnTo = null; go(r || ""); });
@@ -1946,7 +1952,6 @@
       const sh = $("#sheet"); sh.classList.remove("cols-2", "cols-3"); if (prefs.cols > 1) sh.classList.add("cols-" + prefs.cols);
       toast(name.charAt(0).toUpperCase() + name.slice(1));
     });
-    $("#themeBtn").addEventListener("click", () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); applyTheme(); const y = window.scrollY; renderSong(s); window.scrollTo(0, y); });
     const eb = $("#editBtn"); if (eb) eb.addEventListener("click", () => openEditor(s));
     const db2 = $("#delSongBtn"); if (db2) db2.addEventListener("click", () => confirmDelete(s));
     requestWake();
@@ -2040,6 +2045,7 @@
   function startScroll() {
     ui.scrolling = true; acc = 0; lastT = null;
     const b = $("#scrollBtn"); if (b) { b.innerHTML = ICON.pause; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Stop scrolling"); }
+    const sp = $("#speedPill"); if (sp) sp.hidden = false;
     ui.scrollRaf = requestAnimationFrame(step);
   }
   function stopScroll() {
@@ -2047,6 +2053,7 @@
     ui.scrolling = false; cancelAnimationFrame(ui.scrollRaf);
     if (was) showBar();
     const b = $("#scrollBtn"); if (b) { b.innerHTML = ICON.play; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", "Start scrolling"); }
+    const sp = $("#speedPill"); if (sp) sp.hidden = true;
   }
 
   /* Keep the screen awake while a song is open */
@@ -2697,7 +2704,17 @@
   /* ---------------- Start ---------------- */
   Store.init();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").then(reg => {
+        // look for a newer Echoes whenever the app comes back to the front (home-screen apps rarely reload)
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+      }).catch(() => {});
+      // a newer version took over: reload now if nothing is in progress, otherwise on the next page change
+      let pending = false;
+      const fresh = () => { if (!ui.editing && !ui.scrolling) location.reload(); else pending = true; };
+      if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", fresh);
+      window.addEventListener("hashchange", () => { if (pending && !ui.editing) location.reload(); });
+    });
   }
 })();
 </script>
