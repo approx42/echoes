@@ -615,7 +615,38 @@
     const kept = lines.filter((l, i) => i >= firstMusic || !(JUNK_RE.test(l) || (names.length && names.includes(norm(l)))));
     return kept.length === lines.length ? body : kept.join("\n").replace(/^\s*\n+/, "");
   }
-  const cleanPasted = body => trimPreamble(body.split("\n").filter(l => !/^\s*```/.test(l)).join("\n")).replace(/^\s*\n/, "").replace(/\s+$/, "");
+  /* Where the song itself starts: the first [Intro], or the first [Verse] when there is no intro.
+     Notes, strumming patterns and other chatter above it are left out of the sheet.
+     Nothing is skipped when real song lines (chords over words, inline chords, tab) come first. */
+  function songStartIndex(lines) {
+    const labels = [];
+    lines.forEach((l, i) => {
+      if (!l.trim()) return;
+      const lead = l.match(/^\s*\[([^\]]+)\]/);
+      const lab = labelOf(l) || (lead && !isChord(lead[1].trim()) && !hasInlineChords(l) ? { label: lead[1].trim() } : null);
+      if (lab) labels.push({ i, name: lab.label });
+    });
+    const intro = labels.find(x => /^intro\b/i.test(x.name));
+    const verse = labels.find(x => /^verse\b/i.test(x.name));
+    const pick = intro || verse;
+    if (!pick || pick.i === 0) return 0;
+    const vn = !intro && pick.name.match(/^verse\s*(\d+)/i);
+    if (vn && Number(vn[1]) > 1) return 0;                               // verse 1 is unlabelled: keep everything
+    const start = (labels.find(x => x.i <= pick.i && LABEL_WORDS.test(x.name)) || pick).i;
+    const pre = lines.slice(0, start);
+    for (let k = 0; k < pre.length; k++) {
+      const l = pre[k];
+      if (!l.trim()) continue;
+      if (hasInlineChords(l) || isTabLine(l)) return 0;
+      if (isChordLine(l) && !labelOf(l)) {
+        const nx = pre[k + 1];
+        if (nx && nx.trim() && !isChordLine(nx) && !labelOf(nx)) return 0;  // chords over words: song already started
+      }
+    }
+    return start;
+  }
+  const fromSongStart = text => { const ls = String(text || "").split("\n"); const k = songStartIndex(ls); return k ? ls.slice(k).join("\n") : String(text || ""); };
+  const cleanPasted = body => fromSongStart(trimPreamble(body.split("\n").filter(l => !/^\s*```/.test(l)).join("\n"))).replace(/^\s*\n/, "").replace(/\s+$/, "");
 
   function readSongHeader(text) {
     const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
@@ -642,7 +673,7 @@
   }
 
   function parse(body, song) {
-    const lines = stripJunk(stripPageMarks(body), song).replace(/\t/g, "    ").split("\n");
+    const lines = fromSongStart(stripJunk(stripPageMarks(body), song).replace(/\t/g, "    ")).split("\n");
     const blocks = []; let cur = null;
     const push = ln => { if (!cur) { cur = { label: "", lines: [] }; blocks.push(cur); } cur.lines.push(ln); };
     const startBlock = label => { cur = { label, lines: [] }; blocks.push(cur); };
