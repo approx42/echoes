@@ -459,6 +459,17 @@
     width: min(440px, 100%); background: var(--bg); color: var(--ink); border: 1px solid var(--rule);
     border-radius: 18px; padding: 14px 14px 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
   }
+  .shapes-sheet { width: min(780px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+  .shapes-note { margin: 0 4px 10px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .shapes-grid { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 18px 8px; padding: 8px 2px 12px; }
+  .shape { margin: 0; display: grid; justify-items: center; align-content: start; gap: 2px; color: var(--ink); }
+  .shape figcaption { font-family: var(--cond); font-weight: 700; font-size: 24px; line-height: 1.1; color: var(--ink); }
+  .shape-svg svg { display: block; width: 150px; height: auto; max-width: 100%; }
+  .shape-svg text { font-family: var(--sans); }
+  .shape-nav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .shape-nav .icon-btn { width: 30px; height: 30px; }
+  .shape-nav .icon-btn svg { width: 16px; height: 16px; }
+  .shape.none p { margin: 8px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
   .share-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px 4px; }
   .share-head h2 { margin: 0; font-family: var(--read); font-weight: 600; font-size: 19px; }
   .share-opt {
@@ -507,6 +518,7 @@
   }
 
   const ICON = {
+    shapes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4.5h12M6 4.5v15M10 4.5v15M14 4.5v15M18 4.5v15M6 9.5h12M6 14.5h12M6 19.5h12"/><circle cx="10" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
     listAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6.5h11M4 11.5h11M4 16.5h7M18 13.5v7M14.5 17h7"/></svg>',
@@ -736,6 +748,259 @@
     if (!m || NOTE[m[1]] == null) return k;
     return NAMES[(NOTE[m[1]] + n + 120) % 12] + m[2];
   }
+
+  /* ---------------- Chord shapes: guitar diagrams for the chords in a song ---------------- */
+  const Shapes = (() => {
+    const TUNING = [4, 9, 2, 7, 11, 4];                 // pitch classes, low E to high e
+    const PCN = { C: 0, "B#": 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, Fb: 4, F: 5, "E#": 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11, Cb: 11 };
+
+    // What a chord name means: which notes, which can be left out, which note is lowest
+    function tones(raw) {
+      let q = String(raw || "").replace(/[()\s]/g, "").replace(/Δ/g, "maj7").replace(/°/g, "dim").replace(/ø7?/g, "m7b5");
+      q = q.replace(/^M(?=\d|$)/, "maj").replace(/^(?:Maj|MAJ|ma)(?=\d|$)/, "maj").replace(/^j(?=\d)/, "maj").replace(/^(?:min|mi)(?!n)/, "m").replace(/^-/, "m").replace(/^\+/, "aug");
+      if (q === "5") return { req: [0, 7], opt: [] };
+      let third = 4, fifth = 7, sev = null, m;
+      const add = new Set(), opt = new Set();
+      if (/^m(?!aj)/.test(q)) { third = 3; q = q.slice(1); }
+      if (q.startsWith("dim")) { third = 3; fifth = 6; q = q.slice(3); if (q.startsWith("7")) { sev = 9; q = q.slice(1); } }
+      else if (q.startsWith("aug")) { fifth = 8; q = q.slice(3); }
+      const ext = n => { if (n >= 9) add.add(2); if (n === 11) { add.add(5); if (third === 4) opt.add(4); } if (n === 13) { add.add(9); opt.add(2); } };
+      if ((m = q.match(/^maj(7|9|11|13)?/i))) { if (m[1]) { sev = 11; ext(+m[1]); } q = q.slice(m[0].length); }
+      else if ((m = q.match(/^(?:6\/9|69)/))) { add.add(9); add.add(2); q = q.slice(m[0].length); }
+      else if ((m = q.match(/^(7|9|11|13)/))) { if (sev == null) sev = 10; ext(+m[1]); q = q.slice(m[0].length); }
+      else if (q.startsWith("6")) { add.add(9); q = q.slice(1); }
+      let guard = 0;
+      while (q && guard++ < 8) {
+        if ((m = q.match(/^sus(2|4)?/))) { third = m[1] === "2" ? 2 : 5; opt.delete(4); q = q.slice(m[0].length); continue; }
+        if ((m = q.match(/^maj(7|9)/i))) { sev = 11; if (m[1] === "9") add.add(2); q = q.slice(m[0].length); continue; }
+        if ((m = q.match(/^(7|9|11|13)/))) { if (sev == null) sev = 10; ext(+m[1]); q = q.slice(m[0].length); continue; }
+        if ((m = q.match(/^add(2|4|6|9|11|13)/))) { add.add({ 2: 2, 9: 2, 4: 5, 11: 5, 6: 9, 13: 9 }[m[1]]); q = q.slice(m[0].length); continue; }
+        if ((m = q.match(/^([b#])(5|9|11|13)/))) {
+          const k = m[1] + m[2];
+          if (k === "b5") fifth = 6; else if (k === "#5") fifth = 8;
+          else add.add({ b9: 1, "#9": 3, "#11": 6, b13: 8 }[k]);
+          if (m[2] !== "5" && sev == null) sev = 10;
+          q = q.slice(m[0].length); continue;
+        }
+        if ((m = q.match(/^(no3|no5)/))) { if (m[1] === "no3") third = null; else fifth = null; q = q.slice(3); continue; }
+        return null;                                      // a name we don't understand
+      }
+      const all = new Set([0]);
+      if (third != null) all.add(third);
+      if (fifth != null) all.add(fifth);
+      if (sev != null) all.add(sev);
+      add.forEach(t => all.add(t));
+      if (fifth === 7 && all.size >= 4) opt.add(7);
+      const req = [...all].filter(t => !opt.has(t)), o = [...all].filter(t => opt.has(t));
+      return { req, opt: o };
+    }
+    function parseName(name) {
+      const s = String(name || "").trim().replace(/^\(+|\)+$/g, "").replace(/\*+$/, "");
+      const m = s.match(/^([A-G](?:#|b)?)(.*?)(?:\/([A-G](?:#|b)?))?$/);
+      if (!m || PCN[m[1]] == null) return null;
+      const t = tones(m[2]);
+      if (!t) return null;
+      const root = PCN[m[1]], bass = m[3] != null ? PCN[m[3]] : root;
+      const pcs = t.req.map(x => (x + root) % 12), opt = t.opt.map(x => (x + root) % 12).filter(x => x !== bass);
+      if (!pcs.includes(bass)) pcs.push(bass);                          // G/F#: the F# belongs to the chord
+      const key = [...new Set([...pcs, ...opt])].sort((a, b) => a - b).join(".") + "/" + bass;
+      return { name: s, root, bass, pcs, opt, key };
+    }
+
+    // Fingers for a shape: up to four, with one finger laid across several strings (a barre) when needed
+    function fingersFor(fr) {
+      const notes = fr.map((f, s) => ({ f, s })).filter(n => n.f > 0).sort((a, b) => a.f - b.f || a.s - b.s);
+      const fingers = fr.map(() => 0);
+      if (!notes.length) return { fingers, barre: null };
+      if (notes.length <= 4) { notes.forEach((n, i) => fingers[n.s] = i + 1); return { fingers, barre: null }; }
+      for (const b of [...new Set(notes.map(n => n.f))]) {
+        // the barre runs from the highest string at this fret down across strings that are at this fret or higher
+        const to = Math.max(...notes.filter(n => n.f === b).map(n => n.s));
+        let from = to;
+        while (from > 0 && fr[from - 1] >= b) from--;
+        const atB = notes.filter(n => n.f === b && n.s >= from && n.s <= to);
+        if (atB.length < 2) continue;
+        const others = notes.filter(n => !atB.includes(n));
+        const before = others.filter(n => n.f < b || (n.f === b && n.s < from));
+        const after = others.filter(n => !before.includes(n));
+        if (before.length + 1 + after.length > 4) continue;
+        before.forEach((n, i) => fingers[n.s] = i + 1);
+        const bf = before.length + 1;
+        atB.forEach(n => fingers[n.s] = bf);
+        after.forEach((n, i) => fingers[n.s] = bf + 1 + i);
+        return { fingers, barre: { fret: b, from, to, finger: bf } };
+      }
+      return null;
+    }
+    function barreFrom(fr, fingers) {
+      for (let k = 1; k <= 4; k++) {
+        const same = fr.map((f, s) => ({ f, s })).filter(n => n.f > 0 && fingers[n.s] === k);
+        if (same.length >= 2 && same.every(n => n.f === same[0].f)) return { fret: same[0].f, from: same[0].s, to: same[same.length - 1].s, finger: k };
+      }
+      return null;
+    }
+
+    // The shapes guitarists learn first
+    const COMMON = [
+      ["C", "x32010", "032010"], ["A", "x02220", "001230"], ["G", "320003", "210003"], ["G", "320033", "210034"],
+      ["E", "022100", "023100"], ["D", "xx0232", "000132"], ["F", "133211", "134211"], ["F", "xx3211", "003211"],
+      ["Am", "x02210", "002310"], ["Em", "022000", "023000"], ["Dm", "xx0231", "000231"], ["Bm", "x24432", "013421"],
+      ["B", "x24442", "012341"], ["Bb", "x13331", "012341"], ["Fm", "133111", "134111"], ["F#m", "244222", "134111"],
+      ["C#m", "x46654", "013421"], ["Gm", "355333", "134111"], ["Cm", "x35543", "013421"], ["F#", "244322", "134211"],
+      ["E7", "020100", "020100"], ["A7", "x02020", "002030"], ["D7", "xx0212", "000213"], ["G7", "320001", "320001"],
+      ["C7", "x32310", "032410"], ["B7", "x21202", "021304"], ["F7", "131211", "131211"],
+      ["Am7", "x02010", "002010"], ["Em7", "022030", "012030"], ["Em7", "020000", "020000"], ["Dm7", "xx0211", "000211"],
+      ["Bm7", "x24232", "013121"], ["F#m7", "242222", "131111"], ["C#m7", "x46454", "013121"],
+      ["Cmaj7", "x32000", "032000"], ["Fmaj7", "xx3210", "003210"], ["Amaj7", "x02120", "002130"], ["Dmaj7", "xx0222", "000111"],
+      ["Gmaj7", "320002", "320001"], ["Emaj7", "021100", "031200"],
+      ["Asus2", "x02200", "001200"], ["Asus4", "x02230", "001230"], ["Dsus2", "xx0230", "000130"], ["Dsus4", "xx0233", "000134"],
+      ["Esus4", "022200", "023400"], ["Gsus4", "330013", "230014"], ["Csus4", "x33011", "034011"], ["Cadd9", "x32030", "021030"],
+      ["G7sus4", "330011", "340011"], ["A7sus4", "x02030", "002030"], ["E7sus4", "020200", "020300"], ["D7sus4", "xx0213", "000214"],
+      ["G6", "320000", "210000"], ["C6", "x32210", "042310"], ["A6", "x02222", "001111"], ["D6", "xx0202", "000102"],
+      ["Am6", "x02212", "002314"], ["Em6", "022020", "023040"], ["Dm6", "xx0201", "000201"],
+      ["E5", "022xxx", "013000"], ["A5", "x022xx", "001300"], ["D5", "xx023x", "000130"], ["G5", "355xxx", "134000"],
+      ["D/F#", "2x0232", "100243"], ["G/F#", "2x0003", "100004"], ["G/B", "x20003", "010004"], ["C/G", "332010", "342010"], ["C/B", "x22010", "023010"],
+      ["Am/G", "3x2210", "302310"], ["F/C", "x33211", "034211"], ["D/A", "x00232", "000132"], ["G/D", "xx0003", "000004"],
+      ["Bdim", "x2343x", "012430"], ["Cdim7", "x3424x", "021310"], ["Bm7b5", "x2323x", "013240"], ["Caug", "x3211x", "043120"],
+      ["Esus2", "024400", "013400"], ["Aadd9", "x02420", "001420"],
+    ];
+    // Movable shapes (E-shape and A-shape barre chords and friends), slid up the neck to any root
+    const MOVABLE = [
+      ["E", "022100"], ["A", "x02220"], ["Em", "022000"], ["Am", "x02210"], ["E7", "020100"], ["A7", "x02020"],
+      ["Em7", "020000"], ["Am7", "x02010"], ["Emaj7", "0x110x"], ["Amaj7", "x02120"], ["Esus4", "022200"], ["Asus4", "x02230"],
+      ["Asus2", "x02200"], ["E7sus4", "020200"], ["A7sus4", "x02030"], ["Am7b5", "x0101x"], ["A6", "x02222"], ["E6", "022120"],
+      ["Am6", "x02212"], ["C9", "x32333"], ["E9", "020102"], ["E5", "022xxx"], ["A5", "x022xx"], ["Cdim7", "x3424x"],
+      ["Bdim", "x2343x"], ["Caug", "x3211x"], ["Am9", "x02013"]
+    ];
+    const intervalsOf = c => [...new Set([...c.pcs, ...c.opt].map(x => (x - c.root + 12) % 12))].sort((a, b) => a - b).join(".");
+    const toFrets = str => [...str].map(c => c === "x" ? -1 : parseInt(c, 36));
+    const COMMON_BY_KEY = new Map();
+    for (const [name, f, fing] of COMMON) {
+      const p = parseName(name); if (!p) continue;
+      const fr = toFrets(f), fingers = [...fing].map(Number);
+      const list = COMMON_BY_KEY.get(p.key) || [];
+      list.push({ frets: fr, fingers, barre: barreFrom(fr, fingers) });
+      COMMON_BY_KEY.set(p.key, list);
+    }
+
+    function movable(ch) {
+      if (ch.bass !== ch.root) return [];
+      const want = intervalsOf(ch), out = [];
+      for (const [name, f] of MOVABLE) {
+        const p = parseName(name);
+        if (!p || intervalsOf(p) !== want) continue;
+        const up = (ch.root - p.root + 12) % 12;
+        for (const k of [up, up - 12]) {                                  // slide up, or down when the shape allows
+          const fr = toFrets(f).map(x => x < 0 ? -1 : x + k);
+          if (fr.some(x => x < -1) || Math.max(...fr) > 15) continue;
+          if (k < 0 && toFrets(f).some(x => x >= 0 && x + k < 0)) continue;
+          const fg = fingersFor(fr);
+          if (!fg) continue;
+          out.push({ frets: fr, fingers: fg.fingers, barre: fg.barre, top: Math.max(...fr) });
+        }
+      }
+      return out.sort((a, b) => a.top - b.top);
+    }
+
+    // Work out playable shapes for any chord: every string open, muted or within a four-fret hand position
+    function search(ch) {
+      const want = new Set([...ch.pcs, ...ch.opt]);
+      const out = new Map();
+      const two = ch.pcs.length + ch.opt.length <= 2;
+      for (let lo = 1; lo <= 12; lo++) {
+        const hi = lo + 3;
+        const opts = TUNING.map(open => {
+          const o = [-1];
+          if (want.has(open)) o.push(0);
+          for (let f = lo; f <= hi; f++) if (want.has((open + f) % 12)) o.push(f);
+          return o;
+        });
+        const fr = new Array(6);
+        (function walk(s) {
+          if (s === 6) { consider(fr.slice()); return; }
+          for (const f of opts[s]) { fr[s] = f; walk(s + 1); }
+        })(0);
+      }
+      function consider(fr) {
+        const key = fr.join(",");
+        if (out.has(key)) return;
+        const sounding = fr.map((f, s) => f < 0 ? -1 : (TUNING[s] + f) % 12);
+        const idx = sounding.map((p, s) => p >= 0 ? s : -1).filter(s => s >= 0);
+        if (idx.length < (two ? 2 : 3)) return;
+        if (sounding[idx[0]] !== ch.bass) return;
+        const have = new Set(sounding.filter(p => p >= 0));
+        if (ch.pcs.some(p => !have.has(p))) return;
+        const fretted = fr.filter(f => f > 0);
+        const minF = fretted.length ? Math.min(...fretted) : 0, maxF = fretted.length ? Math.max(...fretted) : 0;
+        if (maxF - minF > 3) return;
+        const opens = fr.filter(f => f === 0).length;
+        if (opens && minF > 4) return;
+        const farOpen = opens && maxF > 4 ? opens * 2.5 : 0;
+        let inner = 0, top = 0;
+        for (let s = idx[0]; s <= idx[idx.length - 1]; s++) if (fr[s] < 0) inner++;
+        for (let s = idx[idx.length - 1] + 1; s < 6; s++) top++;
+        if (inner > 1) return;
+        const fg = fingersFor(fr);
+        if (!fg) return;
+        const missing = ch.opt.filter(p => !have.has(p)).length;
+        const used = Math.max(0, ...fg.fingers);
+        const score = minF * 0.55 + (fg.barre ? 1.4 : 0) + used * 0.35 + inner * 3.5 + top * 1.6 + idx[0] * 0.9
+          + missing * 1.2 - idx.length * 0.7 + (maxF - minF === 3 ? 0.9 : 0) - (minF <= 3 ? opens * 0.25 : 0) + farOpen;
+        out.set(key, { frets: fr, fingers: fg.fingers, barre: fg.barre, score, minF });
+      }
+      const sorted = [...out.values()].sort((a, b) => a.score - b.score);
+      const picked = [];
+      for (const v of sorted) {
+        if (picked.length >= 6) break;
+        if (picked.some(p => Math.abs(p.minF - v.minF) <= 1 && p.frets.filter(f => f >= 0).length === v.frets.filter(f => f >= 0).length)) continue;
+        picked.push(v);
+      }
+      return picked;
+    }
+
+    const cache = new Map();
+    function shapesFor(name) {
+      const ch = parseName(name);
+      if (!ch) return [];
+      if (cache.has(ch.key)) return cache.get(ch.key);
+      const list = (COMMON_BY_KEY.get(ch.key) || []).slice();
+      const addShape = v => { if (!list.some(k => k.frets.join() === v.frets.join())) list.push(v); };
+      movable(ch).forEach(addShape);
+      search(ch).forEach(addShape);
+      const res = list.slice(0, 6);
+      cache.set(ch.key, res);
+      return res;
+    }
+
+    // A diagram in the usual chord-book style: strings upright, nut on top, dots with finger numbers below
+    function svg(v) {
+      const X0 = 33, GX = 17, Y0 = 26, GY = 21, ROWS = 5;
+      const fretted = v.frets.filter(f => f > 0);
+      const maxF = fretted.length ? Math.max(...fretted) : 0, minF = fretted.length ? Math.min(...fretted) : 0;
+      const start = maxF <= 5 ? 1 : minF;
+      const x = s => X0 + s * GX, y = f => Y0 + (f - start + 0.5) * GY;
+      const W = X0 + 5 * GX + 33, H = Y0 + ROWS * GY + 24;
+      let g = "";
+      for (let r = 0; r <= ROWS; r++) g += `<line x1="${x(0)}" y1="${Y0 + r * GY}" x2="${x(5)}" y2="${Y0 + r * GY}" stroke="currentColor" stroke-width="1.2" opacity=".75"/>`;
+      for (let s = 0; s < 6; s++) g += `<line x1="${x(s)}" y1="${Y0}" x2="${x(s)}" y2="${Y0 + ROWS * GY}" stroke="currentColor" stroke-width="1.2" opacity=".75"/>`;
+      if (start === 1) g += `<rect x="${x(0) - 1}" y="${Y0 - 4}" width="${5 * GX + 2}" height="5" fill="currentColor"/>`;
+      else g += `<text x="${x(0) - 10}" y="${y(start) + 4}" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">${start}fr</text>`;
+      v.frets.forEach((f, s) => {
+        if (f < 0) g += `<path d="M${x(s) - 4} ${Y0 - 15}l8 8M${x(s) + 4} ${Y0 - 15}l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`;
+        else if (f === 0) g += `<circle cx="${x(s)}" cy="${Y0 - 11}" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+      });
+      if (v.barre && v.barre.from !== v.barre.to) {
+        const b = v.barre;
+        g += `<rect x="${x(b.from) - 7}" y="${y(b.fret) - 7}" width="${x(b.to) - x(b.from) + 14}" height="14" rx="7" fill="currentColor"/>`;
+      }
+      v.frets.forEach((f, s) => { if (f > 0 && f - start < ROWS) g += `<circle cx="${x(s)}" cy="${y(f)}" r="7" fill="currentColor"/>`; });
+      v.fingers.forEach((n, s) => { if (n && v.frets[s] > 0) g += `<text x="${x(s)}" y="${Y0 + ROWS * GY + 17}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${n}</text>`; });
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-hidden="true">${g}</svg>`;
+    }
+    // Spoken form of a shape, for screen readers: "x 3 2 0 1 0"
+    const describe = v => v.frets.map(f => f < 0 ? "x" : String(f)).join(" ");
+    return { shapesFor, svg, describe, parseName };
+  })();
 
   /* ---------------- Rendering a sheet ---------------- */
   function sheetHTML(body, n, song) {
@@ -1594,6 +1859,7 @@
         <button class="icon-btn back-btn" id="backBtn" aria-label="Back to songs" title="Songs">${ICON.back}</button>
         <div class="bar-title"><h1>${esc(s.title)}</h1></div>
         <button class="chord-btn" id="chordBtn" aria-pressed="${prefs.chords}" title="Show or hide chords (C)">Chords</button>
+        <button class="icon-btn" id="shapesBtn" aria-label="Chord shapes" title="How to play the chords in this song">${ICON.shapes}</button>
         <button class="icon-btn" id="scrollBtn" aria-pressed="${ui.scrolling}" aria-label="${ui.scrolling ? "Stop" : "Start"} scrolling">${ui.scrolling ? ICON.pause : ICON.play}</button>
         <button class="icon-btn" id="moreBtn" aria-expanded="${ui.panelOpen}" aria-pressed="${ui.panelOpen}" aria-controls="morePanel" aria-label="More controls" title="Text size, key, scroll speed and more">${ICON.sliders}</button>
       </div>
@@ -1662,6 +1928,7 @@
     $("#spDown").addEventListener("click", () => setSp(-1));
     $("#spUp").addEventListener("click", () => setSp(1));
     $("#chordBtn").addEventListener("click", toggleChords);
+    $("#shapesBtn").addEventListener("click", () => openShapesSheet(s));
     $("#shareBtn").addEventListener("click", () => openShareSheet(s));
     const slb = $("#setlistBtn"); if (slb) slb.addEventListener("click", () => openSetlistSheet(s));
     if (sc) {
@@ -1683,6 +1950,54 @@
     const eb = $("#editBtn"); if (eb) eb.addEventListener("click", () => openEditor(s));
     const db2 = $("#delSongBtn"); if (db2) db2.addEventListener("click", () => confirmDelete(s));
     requestWake();
+  }
+
+  /* The chords a song uses, in the order they first appear (after any transposing) */
+  function songChords(s, n) {
+    const seen = new Set(), out = [];
+    for (const b of parse(s.body, s)) for (const ln of b.lines) {
+      const list = ln.t === "chords" ? ln.chords : ln.segs ? ln.segs.map(g => g.c).filter(Boolean) : [];
+      for (const raw of list) {
+        const c0 = String(raw).replace(/^\(+|\)+$/g, "").replace(/\*+$/, "");
+        if (!isChord(c0)) continue;
+        const c = tr(c0, n);
+        if (!seen.has(c)) { seen.add(c); out.push(c); }
+      }
+    }
+    return out;
+  }
+  function openShapesSheet(s) {
+    const n = ui.transpose[s.id] || 0;
+    const names = songChords(s, n);
+    const notes = [];
+    if (s.capo && String(s.capo).trim() && !/^(0|none|no)$/i.test(String(s.capo).trim())) notes.push(`Capo on ${esc(String(s.capo).trim())}: these are the shapes you play with the capo on.`);
+    if (n) notes.push(`Transposed ${n > 0 ? "+" + n : n}.`);
+    const card = (name, i) => {
+      const list = Shapes.shapesFor(name);
+      if (!list.length) return `<figure class="shape none"><figcaption>${esc(name)}</figcaption><p>No shape for this one yet.</p></figure>`;
+      return `<figure class="shape" data-i="${i}" data-at="0">
+        <figcaption>${esc(name)}</figcaption>
+        <div class="shape-svg" role="img" aria-label="${esc(name)}: ${esc(Shapes.describe(list[0]))}">${Shapes.svg(list[0])}</div>
+        ${list.length > 1 ? `<div class="shape-nav"><button class="icon-btn" data-step="-1" aria-label="Previous shape for ${esc(name)}">${ICON.back}</button><span>1 of ${list.length}</span><button class="icon-btn" data-step="1" aria-label="Next shape for ${esc(name)}">${ICON.fwd}</button></div>` : ""}
+      </figure>`;
+    };
+    const wrap = openSheet(`
+      <div class="share-sheet shapes-sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+        <div class="share-head"><h2 id="shTitle">Chords in ${esc(s.title)}</h2><button class="icon-btn sheet-close" aria-label="Close">${ICON.close}</button></div>
+        ${notes.length ? `<p class="shapes-note">${notes.join(" ")}</p>` : ""}
+        ${names.length ? `<div class="shapes-grid">${names.map(card).join("")}</div>` : `<p class="shapes-note">This song has no chords yet.</p>`}
+      </div>`);
+    wrap.querySelectorAll(".shape[data-i]").forEach(fig => {
+      const name = names[+fig.dataset.i], list = Shapes.shapesFor(name);
+      fig.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+        const at = (+fig.dataset.at + +b.dataset.step + list.length) % list.length;
+        fig.dataset.at = at;
+        const box = fig.querySelector(".shape-svg");
+        box.innerHTML = Shapes.svg(list[at]);
+        box.setAttribute("aria-label", `${name}: ${Shapes.describe(list[at])}`);
+        fig.querySelector(".shape-nav span").textContent = `${at + 1} of ${list.length}`;
+      }));
+    });
   }
 
   function toggleChords() {
